@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>فاستنت | إدارة شبكة كروت الواي فاي</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root { --bg:#0f172a; --surface:#1e293b; --surface-2:#334155; --text:#f8fafc; --muted:#94a3b8; --primary:#10b981; --danger:#ef4444; --warning:#f59e0b; --border:#334155; --radius:14px; }
+    body.light { --bg:#f1f5f9; --surface:#fff; --surface-2:#e2e8f0; --text:#0f172a; --muted:#64748b; --border:#cbd5e1; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif; }
+    body { background:var(--bg); color:var(--text); min-height:100vh; padding-bottom:84px; }
+    .container { max-width:720px; margin:0 auto; padding:14px; }
+    header { background:var(--surface); border-bottom:1px solid var(--border); padding:12px 16px; position:sticky; top:0; z-index:50; display:flex; justify-content:space-between; align-items:center; }
+    .brand { display:flex; align-items:center; gap:10px; }
+    .brand-icon { width:36px; height:36px; border-radius:10px; background:var(--primary); color:#fff; font-weight:800; display:grid; place-items:center; font-size:18px; }
+    .brand h1 { font-size:18px; }
+    .status-badge { font-size:11px; padding:3px 8px; border-radius:99px; background:rgba(16,185,129,.15); color:var(--primary); }
+    .status-badge.offline { background:rgba(239,68,68,.15); color:var(--danger); }
+    .icon-btn { background:var(--surface-2); color:var(--text); border:none; width:36px; height:36px; border-radius:10px; cursor:pointer; font-size:16px; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:14px; margin-bottom:12px; }
+    .card h2 { font-size:16px; margin-bottom:10px; }
+    .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .stat-box { background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:12px; text-align:center; }
+    .stat-label { font-size:12px; color:var(--muted); margin-bottom:4px; }
+    .stat-val { font-size:20px; font-weight:700; }
+    label { display:block; font-size:13px; color:var(--muted); margin:8px 0 5px; }
+    input,select { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:15px; }
+    .btn { width:100%; padding:11px 14px; border:none; border-radius:10px; font-size:15px; font-weight:600; cursor:pointer; margin-top:10px; }
+    .btn-primary { background:var(--primary); color:#fff; }
+    .btn-secondary { background:var(--surface-2); color:var(--text); }
+    .btn-danger { background:var(--danger); color:#fff; }
+    .btn-sm { padding:6px 10px; font-size:12px; width:auto; margin-top:0; }
+    .customer-item,.tx-item { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px; border-radius:12px; background:var(--bg); border:1px solid var(--border); margin-bottom:8px; }
+    .customer-info { flex:1; cursor:pointer; }
+    .item-actions { display:flex; align-items:center; gap:8px; }
+    .balance-neg { color:var(--danger); font-weight:700; }
+    .balance-pos { color:var(--primary); font-weight:700; }
+    .tier-row { display:grid; grid-template-columns:1fr 70px 90px; gap:8px; align-items:center; padding:8px; border-radius:10px; background:var(--bg); border:1px solid var(--border); margin-bottom:6px; }
+    .tier-row input { text-align:center; padding:7px; }
+    .summary-box { background:var(--bg); border:1px dashed var(--primary); border-radius:10px; padding:10px; margin-top:10px; font-size:14px; }
+    .bottom-nav { position:fixed; bottom:0; left:0; right:0; background:var(--surface); border-top:1px solid var(--border); display:grid; grid-template-columns:repeat(4,1fr); padding:6px 4px; }
+    .nav-btn { background:none; border:none; color:var(--muted); padding:6px 2px; font-size:12px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px; }
+    .nav-btn.active { color:var(--primary); font-weight:700; }
+    .hidden { display:none !important; }
+    .toast { position:fixed; top:68px; left:50%; transform:translateX(-50%); background:var(--surface-2); color:var(--text); padding:10px 18px; border-radius:99px; font-size:13px; z-index:100; max-width:92vw; text-align:center; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon">F</div>
+      <div><h1>فاستنت</h1><span id="connStatus" class="status-badge">● جاري الاتصال...</span></div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="icon-btn" id="refreshBtn">🔄</button>
+      <button class="icon-btn" id="themeBtn">☀️</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <section id="tab-home">
+      <div class="grid-2" style="margin-bottom:12px;">
+        <div class="stat-box"><div class="stat-label">عدد نقاط البيع</div><div class="stat-val" id="statCustomers">0</div></div>
+        <div class="stat-box"><div class="stat-label">إجمالي المتبقي عليكم</div><div class="stat-val balance-neg" id="statTotalDue">0</div></div>
+      </div>
+      <div class="card">
+        <h2>نقاط البيع / العملاء</h2>
+        <input type="text" id="searchCustomer" placeholder="ابحث بالاسم أو الرقم..." style="margin-bottom:10px;" />
+        <div id="customersList"></div>
+      </div>
+    </section>
+
+    <section id="tab-tx" class="hidden">
+      <div class="card">
+        <h2>تسجيل عملية جديدة</h2>
+        <label>العميل</label><select id="txCustomer"></select>
+        <label>نوع العملية</label>
+        <select id="txType">
+          <option value="purchase">شراء كروت (سحب)</option>
+          <option value="payment">سداد دفعة</option>
+        </select>
+        <div id="purchaseFields">
+          <label>كميات الكروت حسب الفئة</label>
+          <div id="tierInputs"></div>
+          <div class="summary-box" id="txSummary">الإجمالي: 0 | العمولة: 0 | الصافي: 0</div>
+        </div>
+        <div id="paymentFields" class="hidden">
+          <label>مبلغ السداد</label>
+          <input type="number" id="paymentAmount" class="auto-clear" value="0" min="0" step="any" />
+        </div>
+        <label>ملاحظة</label><input type="text" id="txNotes" placeholder="اختياري" />
+        <button class="btn btn-primary" id="saveTxBtn">حفظ العملية وإرسال واتساب</button>
+      </div>
+    </section>
+
+    <section id="tab-add-customer" class="hidden">
+      <div class="card">
+        <h2>إضافة عميل جديد</h2>
+        <label>الاسم</label><input type="text" id="custName" placeholder="اسم البقالة أو العميل" />
+        <label>رقم الواتساب</label><input type="tel" id="custPhone" placeholder="96777xxxxxxx" />
+        <label>الرصيد الافتتاحي (للمبلغ عليكم اكتب سالب مثل -5000)</label><input type="number" id="custOpening" class="auto-clear" value="0" step="any" />
+        <label>نسبة العمولة %</label><input type="number" id="custCommission" class="auto-clear" value="0" step="any" />
+        <button class="btn btn-primary" id="saveCustomerBtn">حفظ العميل</button>
+      </div>
+    </section>
+
+    <section id="tab-settings" class="hidden">
+      <div class="card">
+        <h2>فئات الكروت</h2>
+        <div id="tiersManageList"></div>
+        <div class="grid-2" style="margin-top:10px;">
+          <input type="number" id="newTierPrice" placeholder="السعر" />
+          <input type="text" id="newTierLabel" placeholder="الاسم" />
+        </div>
+        <button class="btn btn-secondary" id="addTierBtn">+ إضافة فئة</button>
+      </div>
+      <div class="card"><h2>السجل الأخير</h2><div id="recentTxList"></div></div>
+    </section>
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="tab-home">🏠 العملاء</button>
+    <button class="nav-btn" data-tab="tab-tx">➕ عملية</button>
+    <button class="nav-btn" data-tab="tab-add-customer">👤 إضافة عميل</button>
+    <button class="nav-btn" data-tab="tab-settings">⚙️ الفئات</button>
+  </nav>
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const SUPABASE_URL = "https://ohoqnqbascywolpthbuc.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_yqNqXjU0i7tqPCCSRCiZtg_dg6F06BJ";
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    let customers = [], tiers = [], transactions = [];
+
+    const showToast = (m) => { const el=document.getElementById("toast"); el.textContent=m; el.classList.remove("hidden"); setTimeout(()=>el.classList.add("hidden"),3500); };
+    const setStatus = (ok,t) => { const el=document.getElementById("connStatus"); el.textContent=t; el.className="status-badge"+(ok?"":" offline"); };
+    const fmt = (n) => Number(n||0).toLocaleString("en-US",{maximumFractionDigits:2});
+
+    document.addEventListener("focusin",(e)=>{ if(e.target.classList.contains("auto-clear") && ["0","0.0","0.00"].includes(e.target.value.trim())) e.target.value=""; });
+    document.addEventListener("focusout",(e)=>{ if(e.target.classList.contains("auto-clear") && e.target.value.trim()==="") e.target.value="0"; });
+
+    const themeBtn = document.getElementById("themeBtn");
+    if (localStorage.getItem("fastnet_theme")==="light") { document.body.classList.add("light"); themeBtn.textContent="🌙"; }
+    themeBtn.addEventListener("click",()=>{ document.body.classList.toggle("light"); const l=document.body.classList.contains("light"); themeBtn.textContent=l?"🌙":"☀️"; localStorage.setItem("fastnet_theme",l?"light":"dark"); });
+
+    document.querySelectorAll(".nav-btn").forEach((b)=>b.addEventListener("click",()=>{
+      document.querySelectorAll(".nav-btn").forEach((x)=>x.classList.remove("active")); b.classList.add("active");
+      ["tab-home","tab-tx","tab-add-customer","tab-settings"].forEach((id)=>document.getElementById(id).classList.toggle("hidden",id!==b.dataset.tab));
+    }));
+
+    function calcBalance(id){
+      let bal = Number(customers.find((c)=>c.id===id)?.opening_balance || 0);
+      transactions.filter((t)=>t.customer_id===id).forEach((t)=> bal += (t.tx_type==="purchase" ? -1 : 1) * Number(t.net_amount||0));
+      return bal;
+    }
+
+    async function loadAll(){
+      try {
+        setStatus(true,"● جاري التحديث...");
+        const [c,t,tx] = await Promise.all([
+          db.from("customers").select("*").order("created_at",{ascending:false}),
+          db.from("card_tiers").select("*").eq("is_active",true).order("sort_order",{ascending:true}),
+          db.from("transactions").select("*").order("tx_date",{ascending:false}).limit(200)
+        ]);
+        const err = c.error || t.error || tx.error;
+        if (err) throw err;
+        customers=c.data||[]; tiers=t.data||[]; transactions=tx.data||[];
+        setStatus(true,"● متصل بالسحابة");
+        renderAll();
+      } catch(e){
+        console.error(e);
+        setStatus(false,"● غير متصل");
+        showToast("تعذر الاتصال: " + (e?.message || "تحقق من المفتاح أو RLS"));
+      }
+    }
+
+    function renderAll(){
+      const q=(document.getElementById("searchCustomer").value||"").toLowerCase();
+      const filtered=customers.filter((c)=>(c.name||"").toLowerCase().includes(q)||(c.phone||"").includes(q));
+      document.getElementById("statCustomers").textContent=customers.length;
+      let due=0; customers.forEach((c)=>{ const b=calcBalance(c.id); if(b<0) due+=Math.abs(b); });
+      document.getElementById("statTotalDue").textContent=fmt(due);
+      document.getElementById("customersList").innerHTML = filtered.length ? filtered.map((c)=>{
+        const b=calcBalance(c.id);
+        return `<div class="customer-item">
+          <div class="customer-info" onclick="sendStatement('${c.id}')">
+            <strong>${c.name}</strong>
+            <div style="font-size:12px;color:var(--muted)">عمولة ${c.commission_rate}% ${c.phone?"• "+c.phone:""}</div>
+          </div>
+          <div class="item-actions">
+            <div class="${b<0?"balance-neg":"balance-pos"}" style="font-size:14px;">${b<0?"عليكم "+fmt(Math.abs(b)):"لكم "+fmt(b)}</div>
+            <button class="btn btn-danger btn-sm" onclick="deleteCustomer('${c.id}')">حذف</button>
+          </div>
+        </div>`;
+      }).join("") : `<p style="color:var(--muted);text-align:center;">لا يوجد عملاء بعد.</p>`;
+
+      const sel=document.getElementById("txCustomer"), cur=sel.value;
+      sel.innerHTML=customers.map((c)=>`<option value="${c.id}">${c.name} (${c.commission_rate}%)</option>`).join("");
+      if(cur) sel.value=cur;
+
+      document.getElementById("tierInputs").innerHTML=tiers.map((t)=>`<div class="tier-row"><div>${t.label} (${fmt(t.price)})</div><div style="font-size:12px;color:var(--muted)">العدد</div><input type="number" class="auto-clear tier-qty" data-price="${t.price}" value="0" min="0" /></div>`).join("");
+      document.querySelectorAll(".tier-qty").forEach((i)=>i.addEventListener("input",updateSummary));
+      updateSummary();
+
+      document.getElementById("tiersManageList").innerHTML=tiers.map((t)=>`<div class="tx-item"><div><strong>${t.label}</strong> — ${fmt(t.price)}</div><button class="btn btn-danger btn-sm" onclick="deleteTier('${t.id}')">حذف</button></div>`).join("");
+      document.getElementById("recentTxList").innerHTML=transactions.slice(0,30).map((t)=>{
+        const cName = customers.find((c)=>c.id===t.customer_id)?.name || "عميل";
+        const typeLabel = t.tx_type==="purchase" ? "شراء" : "سداد";
+        return `<div class="tx-item">
+          <div>
+            <strong>${typeLabel} — ${cName}</strong>
+            <div style="font-size:12px;color:var(--muted)">الصافي: ${fmt(t.net_amount)}</div>
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="deleteTx('${t.id}')">حذف</button>
+        </div>`;
+      }).join("") || `<p style="color:var(--muted);text-align:center;">لا توجد عمليات.</p>`;
+    }
+
+    function updateSummary(){
+      const rate=Number(customers.find((c)=>c.id===document.getElementById("txCustomer").value)?.commission_rate||0);
+      let sub=0; document.querySelectorAll(".tier-qty").forEach((i)=>sub+=(Number(i.value)||0)*(Number(i.dataset.price)||0));
+      const comm=sub*rate/100;
+      document.getElementById("txSummary").textContent=`الإجمالي: ${fmt(sub)} | العمولة: ${fmt(comm)} | الصافي: ${fmt(sub-comm)}`;
+    }
+
+    function openWA(phone,msg){
+      let p=(phone||"").replace(/[^0-9]/g,"");
+      if(p && !p.startsWith("967") && p.length===9) p="967"+p;
+      window.open(p ? `https://wa.me/${p}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`,"_blank");
+    }
+
+    window.sendStatement=(id)=>{ const c=customers.find((x)=>x.id===id); if(!c) return; const b=calcBalance(id); openWA(c.phone,`*كشف حساب - فاستنت*\nالعميل: ${c.name}\n${b<0?"المتبقي عليكم: "+fmt(Math.abs(b)):"لكم: "+fmt(b)}`); };
+
+    window.deleteCustomer = async (id) => {
+      const c = customers.find((x) => x.id === id);
+      const name = c?.name || "هذا العميل";
+      if (!confirm(`هل أنت متأكد من حذف «${name}» وجميع عملياته نهائياً؟`)) return;
+      try {
+        const { error: txErr } = await db.from("transactions").delete().eq("customer_id", id);
+        if (txErr) throw txErr;
+        const { error: cErr } = await db.from("customers").delete().eq("id", id);
+        if (cErr) throw cErr;
+        showToast("تم حذف العميل وعملياته");
+        await loadAll();
+      } catch (e) {
+        showToast("خطأ في الحذف: " + (e?.message || "حاول مرة أخرى"));
+      }
+    };
+
+    window.deleteTx = async (id) => {
+      if (!confirm("هل أنت متأكد من حذف هذه العملية نهائياً؟")) return;
+      try {
+        const { error } = await db.from("transactions").delete().eq("id", id);
+        if (error) throw error;
+        showToast("تم حذف العملية");
+        await loadAll();
+      } catch (e) {
+        showToast("خطأ في الحذف: " + (e?.message || "حاول مرة أخرى"));
+      }
+    };
+
+    document.getElementById("searchCustomer").addEventListener("input",renderAll);
+    document.getElementById("txCustomer").addEventListener("change",updateSummary);
+    document.getElementById("txType").addEventListener("change",(e)=>{ const p=e.target.value==="purchase"; document.getElementById("purchaseFields").classList.toggle("hidden",!p); document.getElementById("paymentFields").classList.toggle("hidden",p); });
+
+    document.getElementById("saveCustomerBtn").addEventListener("click",async()=>{
+      const name=document.getElementById("custName").value.trim(); if(!name) return showToast("أدخل الاسم");
+      const {error}=await db.from("customers").insert({ name, phone:document.getElementById("custPhone").value.trim(), opening_balance:Number(document.getElementById("custOpening").value)||0, commission_rate:Number(document.getElementById("custCommission").value)||0 });
+      if(error) return showToast(error.message);
+      document.getElementById("custName").value=""; document.getElementById("custPhone").value=""; document.getElementById("custOpening").value="0"; document.getElementById("custCommission").value="0";
+      showToast("تم الحفظ"); await loadAll();
+    });
+
+    document.getElementById("saveTxBtn").addEventListener("click",async()=>{
+      const cid=document.getElementById("txCustomer").value, c=customers.find((x)=>x.id===cid); if(!c) return showToast("اختر عميلاً");
+      const type=document.getElementById("txType").value, notes=document.getElementById("txNotes").value.trim();
+      let items=[], sub=0, comm=0, net=0, wa="";
+      if(type==="purchase"){
+        document.querySelectorAll(".tier-qty").forEach((i)=>{ const q=Number(i.value)||0, p=Number(i.dataset.price)||0; if(q>0){ items.push({price:p,qty:q,total:q*p}); sub+=q*p; } });
+        if(!items.length) return showToast("أدخل كمية كروت");
+        comm=sub*Number(c.commission_rate||0)/100; net=sub-comm;
+        const nb=calcBalance(cid)-net;
+        wa=`*فاتورة كروت - فاستنت*\nالعميل: ${c.name}\n`+items.map((x)=>`- فئة ${fmt(x.price)}: ${x.qty} = ${fmt(x.total)}`).join("\n")+`\nالصافي: ${fmt(net)}\n${nb<0?"المتبقي عليكم: "+fmt(Math.abs(nb)):"لكم: "+fmt(nb)}`;
+      } else {
+        const amt=Number(document.getElementById("paymentAmount").value)||0; if(amt<=0) return showToast("أدخل المبلغ");
+        sub=net=amt; const nb=calcBalance(cid)+amt;
+        wa=`*سند سداد - فاستنت*\nالعميل: ${c.name}\nالمبلغ: ${fmt(amt)}\n${nb<0?"المتبقي عليكم: "+fmt(Math.abs(nb)):"لكم: "+fmt(nb)}`;
+      }
+      const {error}=await db.from("transactions").insert({customer_id:cid,tx_type:type,items,subtotal:sub,commission_amount:comm,net_amount:net,notes});
+      if(error) return showToast(error.message);
+      document.getElementById("txNotes").value=""; document.getElementById("paymentAmount").value="0";
+      showToast("تم تسجيل العملية"); await loadAll(); openWA(c.phone,wa);
+    });
+
+    document.getElementById("addTierBtn").addEventListener("click",async()=>{
+      const price=Number(document.getElementById("newTierPrice").value); if(!price) return showToast("أدخل السعر");
+      const label=document.getElementById("newTierLabel").value.trim()||`فئة ${price}`;
+      const {error}=await db.from("card_tiers").insert({price,label,sort_order:tiers.length+1});
+      if(error) return showToast(error.message);
+      document.getElementById("newTierPrice").value=""; document.getElementById("newTierLabel").value="";
+      showToast("تمت الإضافة"); await loadAll();
+    });
+
+    window.deleteTier=async(id)=>{ await db.from("card_tiers").update({is_active:false}).eq("id",id); showToast("تم الحذف"); await loadAll(); };
+    document.getElementById("refreshBtn").addEventListener("click",loadAll);
+    loadAll();
+  </script>
+</body>
+</html>
